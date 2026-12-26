@@ -37,7 +37,17 @@ for the OLED, but not for the USB hub.
 | `oled` | `true` | Use the OLED |
 | `oled_pages` | all | `clock`, `system`, `storage`, `network`, in order |
 | `oled_page_seconds` | `10` | Seconds per page |
+| `oled_off_seconds` | `120` | Turn the OLED off after this time, `0` to keep it on |
 | `oled_contrast` | `128` | Brightness, 0 to 255 |
+
+## Case button
+
+A short press of the case's power button shows the next page, or turns the OLED
+on again after it went off. Do not hold it: Home Assistant OS shuts down on a
+long press.
+
+The button may not work when the Raspberry Pi is powered by a PoE HAT: on the
+Argon Industria PoE+ HAT, presses did not reach the Raspberry Pi.
 
 ## Flashing the Zigbee module
 

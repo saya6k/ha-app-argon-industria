@@ -1,7 +1,9 @@
 """Status pages on the 128x64 SSD1306 OLED of the Argon ONE V5."""
 
 import os
+import select
 import socket
+import struct
 import threading
 import time
 from pathlib import Path
@@ -13,6 +15,12 @@ SIZE = (128, 64)
 I2C_PORT = 1
 I2C_ADDRESS = 0x3C
 RETRY_SECONDS = 30
+# The case button is the Pi 5's own power key, not GPIO 4 as in Argon's script.
+BUTTON = "/dev/input/by-path/platform-pwr_button-event"
+INPUT_EVENT = struct.Struct("llHHi")  # seconds, microseconds, type, code, value
+KEY_EVENT = (1, 116)  # EV_KEY, KEY_POWER
+# Home Assistant OS ignores short presses and shuts down on long ones.
+MAX_PRESS_SECONDS = 2
 
 
 def font(size):
@@ -112,6 +120,31 @@ def draw_page(page, stats, now=None):
     return image
 
 
+class Press:
+    """Tells short presses from holding the button to shut down."""
+
+    def __init__(self):
+        self._since = None
+
+    def feed(self, data):
+        seconds, microseconds, kind, code, value = INPUT_EVENT.unpack(data)
+        if (kind, code) != KEY_EVENT or value == 2:  # 2: autorepeat
+            return False
+        now = seconds + microseconds / 1e6
+        since, self._since = self._since, now if value else None
+        return not value and since is not None and now - since < MAX_PRESS_SECONDS
+
+
+def watch_button(callback, stopped, path=BUTTON):
+    press = Press()
+    with open(path, "rb", buffering=0) as device:
+        print("[button] ready", flush=True)
+        while not stopped():
+            if select.select([device], [], [], 1)[0] and press.feed(
+                    device.read(INPUT_EVENT.size)):
+                callback()
+
+
 class Oled:
     """Keeps the display updated, and reconnects when it is missing."""
 
@@ -119,16 +152,25 @@ class Oled:
         self.options = options
         self.state = "starting" if options["oled"] else "disabled"
         self._stop = threading.Event()
+        self._event = threading.Event()  # button press or stop
         self._thread = threading.Thread(target=self._run, daemon=True)
 
     def start(self):
         if self.options["oled"] and self.options["oled_pages"]:
             self._thread.start()
+            threading.Thread(target=self._watch_button, daemon=True).start()
 
     def stop(self):
         self._stop.set()
+        self._event.set()
         if self._thread.is_alive():
             self._thread.join(timeout=3)
+
+    def _watch_button(self):
+        try:
+            watch_button(self._event.set, self._stop.is_set)
+        except Exception as err:  # the display works without the button
+            print(f"[button] not available: {err}", flush=True)
 
     def _set_state(self, state):
         if state != self.state:
@@ -160,20 +202,37 @@ class Oled:
     def _show(self, device):
         stats = Stats()
         pages = self.options["oled_pages"]
+        off_seconds = self.options["oled_off_seconds"]
         index = 0
-        while True:
-            until = time.monotonic() + self.options["oled_page_seconds"]
-            page = pages[index % len(pages)]
-            while (left := until - time.monotonic()) > 0:
-                try:
-                    image = draw_page(page, stats)
-                except (requests.RequestException, KeyError, ValueError) as err:
-                    # Supervisor may be restarting; the display itself is fine.
-                    print(f"[oled] {page}: {err}", flush=True)
-                    break
-                device.display(image)
-                if self._stop.wait(min(2, left)):
-                    return
+        shown_since = time.monotonic()
+        while not self._stop.is_set():
+            pressed = self._show_page(device, pages[index % len(pages)], stats)
+            if pressed:
+                shown_since = time.monotonic()
+            elif off_seconds and time.monotonic() - shown_since >= off_seconds:
+                device.hide()
+                self._set_state("sleeping")
+                self._wait(None)
+                device.show()
+                self._set_state("running")
+                shown_since = time.monotonic()
             index += 1
-            if self._stop.wait(0.05):
-                return
+
+    def _show_page(self, device, page, stats):
+        """Show a page for its time. Return True if the button ended it."""
+        until = time.monotonic() + self.options["oled_page_seconds"]
+        while (left := until - time.monotonic()) > 0:
+            try:
+                device.display(draw_page(page, stats))
+            except (requests.RequestException, KeyError, ValueError) as err:
+                # Supervisor may be restarting; the display itself is fine.
+                print(f"[oled] {page}: {err}", flush=True)
+                return self._wait(1)
+            if self._wait(min(2, left)):
+                return True
+        return False
+
+    def _wait(self, seconds):
+        pressed = self._event.wait(seconds)
+        self._event.clear()
+        return pressed

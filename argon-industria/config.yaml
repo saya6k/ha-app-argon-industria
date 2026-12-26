@@ -22,6 +22,8 @@ uart: true
 # OLED. Supervisor skips the path until I2C is enabled on the host (DOCS.md).
 devices:
   - /dev/i2c-1
+  # Case button.
+  - /dev/input/by-path/platform-pwr_button-event
 options:
   oled: true
   oled_pages:
@@ -30,10 +32,12 @@ options:
     - storage
     - network
   oled_page_seconds: 10
+  oled_off_seconds: 120
   oled_contrast: 128
 schema:
   oled: bool
   oled_pages:
     - list(clock|system|storage|network)
   oled_page_seconds: int(2,3600)
+  oled_off_seconds: int(0,86400)
   oled_contrast: int(0,255)

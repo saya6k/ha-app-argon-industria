@@ -1,0 +1,39 @@
+---
+name: Argon Industria
+version: dev
+slug: argon-industria
+description: >-
+  Argon ONE V5 case support for Home Assistant OS on Raspberry Pi 5: system
+  status on the OLED, and Zigbee/Thread firmware for the Industria Zigbee module.
+url: https://github.com/saya6k/ha-app-argon-industria
+stage: experimental
+arch:
+  - aarch64
+machine:
+  - raspberrypi5-64
+init: false
+ingress: true
+panel_icon: mdi:chip
+panel_title: Argon Industria
+# Host IP address and hostname for the OLED.
+hassio_api: true
+# USB serial port of the Zigbee module.
+uart: true
+# OLED. Supervisor skips the path until I2C is enabled on the host (DOCS.md).
+devices:
+  - /dev/i2c-1
+options:
+  oled: true
+  oled_pages:
+    - clock
+    - system
+    - storage
+    - network
+  oled_page_seconds: 10
+  oled_contrast: 128
+schema:
+  oled: bool
+  oled_pages:
+    - list(clock|system|storage|network)
+  oled_page_seconds: int(2,3600)
+  oled_contrast: int(0,255)

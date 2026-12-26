@@ -1,0 +1,14 @@
+---
+configuration:
+  oled:
+    name: OLED display
+    description: Show status pages on the OLED. Needs I2C to be enabled on the host.
+  oled_pages:
+    name: OLED pages
+    description: Pages to show, in order.
+  oled_page_seconds:
+    name: Seconds per page
+    description: How long each page stays on the display.
+  oled_contrast:
+    name: OLED brightness
+    description: From 0 (dimmest) to 255 (brightest).

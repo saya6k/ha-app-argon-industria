@@ -3,7 +3,8 @@
 Support for the Argon ONE V5 case on a Raspberry Pi 5 running Home Assistant OS:
 
 - **OLED**: clock, CPU/RAM/temperature, storage, and network pages.
-- **Industria Zigbee module** (CC2652P): back up and flash Zigbee or Thread firmware.
+- **Industria Zigbee module** (CC2652P): back up and flash Zigbee, Thread or
+  Bluetooth LE firmware.
 
 This app is experimental and is not affiliated with Argon40.
 
@@ -60,8 +61,9 @@ of this app's Home Assistant backup.
 | --- | --- |
 | Zigbee coordinator | [Koenkk/Z-Stack-firmware](https://github.com/Koenkk/Z-Stack-firmware), 20250321 |
 | Thread RCP, 460800 baud | [jayofelony/ti-ot-rcp-cc2652p](https://github.com/jayofelony/ti-ot-rcp-cc2652p), a community build of TI's OpenThread source |
+| Bluetooth LE controller (HCI) | [TI `host_test`](https://github.com/TexasInstruments/simplelink-ble5stack-examples), TI's prebuilt file |
 
-Both are builds for TI's `launchpad` board. **Neither is confirmed on the Argon
+All are builds for TI's `launchpad` board. **None is confirmed on the Argon
 module**: with the wrong board variant, the module may start but have poor or no
 radio range. You can upload another `.hex` file, or a full 360448-byte `.bin`.
 
@@ -72,6 +74,11 @@ then no longer be flashed over USB.
 
 In the OpenThread Border Router app, select the module's port, set the baud rate
 to `460800`, and turn hardware flow control off.
+
+### After flashing Bluetooth LE firmware
+
+Home Assistant does not find the module by itself: the serial port must first be
+attached to the host's Bluetooth stack, which this app does not do yet.
 
 ## Troubleshooting
 

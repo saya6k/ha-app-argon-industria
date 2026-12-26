@@ -33,6 +33,15 @@ CATALOGUE = {
                "CC1352P2_CC2652P_launchpad_ot-rcp_460800.hex",
         "sha256": "ab4118e4f15719c41c707baf54f7b2494dd640fbe30a587579b7e7dec8558139",
     },
+    "ble-hci": {
+        "name": "Bluetooth LE controller (TI host_test, HCI over UART)",
+        "source": "https://github.com/TexasInstruments/simplelink-ble5stack-examples",
+        "url": "https://raw.githubusercontent.com/TexasInstruments/"
+               "simplelink-ble5stack-examples/fcf459a96abd1e9d3fe4383db965c27a00c8f797/"
+               "examples/rtos/CC1352P_2_LAUNCHXL/ble5stack/hexfiles/"
+               "host_test_app.hex",
+        "sha256": "70640bc9f2f8b8eddde6494996e741b3bb1026fdd24e8808ef587bb52d69a13b",
+    },
 }
 
 

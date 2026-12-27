@@ -1,5 +1,7 @@
 """Status pages on the 128x64 SSD1306 OLED of the Argon ONE V5."""
 
+import base64
+import io
 import os
 import select
 import socket
@@ -151,6 +153,7 @@ class Oled:
     def __init__(self, options):
         self.options = options
         self.state = "starting" if options["oled"] else "disabled"
+        self._frame = None  # what the panel shows, None while it is dark
         self._stop = threading.Event()
         self._event = threading.Event()  # button press or stop
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -166,6 +169,15 @@ class Oled:
         if self._thread.is_alive():
             self._thread.join(timeout=3)
 
+    def preview(self):
+        """Return the displayed frame as a PNG data URL, or None."""
+        frame = self._frame
+        if frame is None:
+            return None
+        png = io.BytesIO()
+        frame.save(png, "PNG")
+        return "data:image/png;base64," + base64.b64encode(png.getvalue()).decode()
+
     def _watch_button(self):
         try:
             watch_button(self._event.set, self._stop.is_set)
@@ -175,6 +187,8 @@ class Oled:
     def _set_state(self, state):
         if state != self.state:
             self.state = state
+            if state != "running":
+                self._frame = None
             print(f"[oled] {state}", flush=True)
 
     def _open(self):
@@ -223,7 +237,9 @@ class Oled:
         until = time.monotonic() + self.options["oled_page_seconds"]
         while (left := until - time.monotonic()) > 0:
             try:
-                device.display(draw_page(page, stats))
+                frame = draw_page(page, stats)
+                device.display(frame)
+                self._frame = frame
             except (requests.RequestException, KeyError, ValueError) as err:
                 # Supervisor may be restarting; the display itself is fine.
                 print(f"[oled] {page}: {err}", flush=True)

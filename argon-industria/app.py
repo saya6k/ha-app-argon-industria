@@ -42,6 +42,7 @@ def create_app(flash, display, ingress_only=True):
     def status():
         return jsonify(
             oled=display.state,
+            oled_preview=display.preview(),
             ports=flasher.ports(),
             job=flash.status(),
             catalogue=[{"key": k, "name": v["name"], "source": v["source"]}

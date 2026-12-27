@@ -40,6 +40,8 @@ for the OLED, but not for the USB hub.
 | `oled_off_seconds` | `120` | Turn the OLED off after this time, `0` to keep it on |
 | `oled_contrast` | `128` | Brightness, 0 to 255 |
 
+The web UI shows a live preview of the OLED.
+
 ## Case button
 
 A short press of the case's power button shows the next page, or turns the OLED

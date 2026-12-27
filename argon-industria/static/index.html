@@ -16,13 +16,15 @@ button { font: inherit; padding: 8px 16px; border: 1px solid var(--line); border
 button.primary { background: var(--accent); border-color: var(--accent); color: #000; }
 button:disabled { opacity: .5; cursor: default; }
 pre { max-height: 260px; overflow: auto; font-size: .8rem; white-space: pre-wrap; border-top: 1px solid var(--line); padding-top: 8px; }
+#preview { display: block; width: 100%; height: auto; max-width: 384px; box-sizing: border-box; margin-top: 8px; border: 8px solid #000; border-radius: 8px; image-rendering: pixelated; }
+#preview[hidden] { display: none; }
 .error { color: light-dark(#b00020, #ff8a80); }
 </style>
 </head>
 <body>
 <main>
 <h1>Argon Industria</h1>
-<section><h2>OLED</h2><div id="oled"></div></section>
+<section><h2>OLED</h2><div id="oled"></div><img id="preview" width="128" height="64" hidden></section>
 <section>
 <h2 data-t="module"></h2>
 <p data-t="inUse"></p>
@@ -41,7 +43,7 @@ pre { max-height: 260px; overflow: auto; font-size: .8rem; white-space: pre-wrap
 <script>
 const TEXT = {
   en: {
-    module: "Zigbee module", port: "Port", noPort: "No module found. It appears as a CP210x USB serial port.",
+    preview: "What the OLED shows now", module: "Zigbee module", port: "Port", noPort: "No module found. It appears as a CP210x USB serial port.",
     inUse: "Stop everything that uses the module (ZHA, Zigbee2MQTT, OpenThread Border Router) first.",
     check: "Check chip", backup: "Back up", firmware: "Firmware", upload: "Upload a .hex or a full .bin image",
     withBackup: "Back up the current firmware first (takes several minutes)",
@@ -51,7 +53,7 @@ const TEXT = {
       "no-i2c": "I2C is not enabled on the host. See the documentation." },
   },
   ko: {
-    module: "Zigbee 모듈", port: "포트", noPort: "모듈을 찾을 수 없습니다. CP210x USB 시리얼 포트로 나타납니다.",
+    preview: "OLED에 지금 표시된 화면", module: "Zigbee 모듈", port: "포트", noPort: "모듈을 찾을 수 없습니다. CP210x USB 시리얼 포트로 나타납니다.",
     inUse: "모듈을 쓰는 것(ZHA, Zigbee2MQTT, OpenThread Border Router)을 먼저 중지하세요.",
     check: "칩 확인", backup: "백업", firmware: "펌웨어", upload: ".hex 또는 전체 .bin 이미지 업로드",
     withBackup: "현재 펌웨어를 먼저 백업 (몇 분 걸림)",
@@ -66,6 +68,7 @@ const t = TEXT[lang];
 document.documentElement.lang = lang;
 document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t[el.dataset.t]; });
 const $ = (id) => document.getElementById(id);
+$("preview").alt = t.preview;
 const headers = { "X-Requested-With": "argon" };
 let running = false;
 
@@ -90,6 +93,8 @@ async function refresh() {
     if (!response.ok) throw new Error(response.statusText);
     const s = await response.json();
     $("oled").textContent = t.oled[s.oled] || s.oled;
+    $("preview").hidden = !s.oled_preview;
+    if (s.oled_preview) $("preview").src = s.oled_preview;
     fill($("port"), s.ports.map((p) => [p.device, `${p.device}: ${p.product} ${p.serial}`]));
     $("noPort").hidden = s.ports.length > 0;
     fill($("firmware"), [...s.catalogue.map((c) => [c.key, c.name]), ...s.files.map((f) => [f, f])]);

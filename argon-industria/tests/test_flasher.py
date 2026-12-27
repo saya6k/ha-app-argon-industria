@@ -92,7 +92,7 @@ class FlasherTest(unittest.TestCase):
 
     def test_api_only_answers_ingress(self):
         flash = flasher.Flasher(self.store)
-        client = web.create_app(flash, mock.Mock(state="running")).test_client()
+        client = web.create_app(flash, mock.Mock(**{"state": "running", "preview.return_value": None})).test_client()
         ingress = {"REMOTE_ADDR": web.INGRESS_IP}
         self.assertEqual(client.get("/api/status").status_code, 403)
         self.assertEqual(client.get("/health").status_code, 200)

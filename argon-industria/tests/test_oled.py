@@ -1,3 +1,5 @@
+import base64
+import io
 import os
 import sys
 import threading
@@ -8,6 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import oled
+from PIL import Image
 
 
 def stats(hostname="homeassistant"):
@@ -61,6 +64,7 @@ class OledTest(unittest.TestCase):
             thread = threading.Thread(target=display._show, args=(device,), daemon=True)
             thread.start()
             self.wait_for(lambda: display.state == "sleeping")
+            self.wait_for(lambda: display.preview() is None)
             device.hide.assert_called_once()
             device.show.assert_not_called()
             drawn = device.display.call_count
@@ -71,6 +75,23 @@ class OledTest(unittest.TestCase):
             display.stop()
             thread.join(2)
         self.assertFalse(thread.is_alive())
+
+    def test_preview_is_the_displayed_frame(self):
+        display = oled.Oled({"oled": True, "oled_pages": ["clock"],
+                             "oled_page_seconds": 60, "oled_off_seconds": 0})
+        self.assertIsNone(display.preview())
+        device = mock.Mock()
+        with mock.patch.object(oled, "Stats"):
+            thread = threading.Thread(target=display._show, args=(device,), daemon=True)
+            thread.start()
+            self.wait_for(display.preview)
+            display.stop()
+            thread.join(2)
+        prefix, data = display.preview().split(",")
+        self.assertEqual(prefix, "data:image/png;base64")
+        shown = device.display.call_args.args[0]
+        image = Image.open(io.BytesIO(base64.b64decode(data)))
+        self.assertEqual(image.convert("1").tobytes(), shown.tobytes())
 
     def test_button_shows_the_next_page(self):
         display = oled.Oled({"oled": True, "oled_pages": ["clock", "system"],

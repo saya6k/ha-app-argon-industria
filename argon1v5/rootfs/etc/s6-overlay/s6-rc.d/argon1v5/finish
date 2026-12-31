@@ -2,7 +2,7 @@
 # shellcheck shell=bash
 exitcode="${1:-0}"
 signal="${2:-0}"
-echo "[argon-industria] stopped (exit=${exitcode}, signal=${signal})"
+echo "[argon1v5] stopped (exit=${exitcode}, signal=${signal})"
 
 # Crash -> stop the whole app gracefully instead of s6 restart-looping.
 # 256 means "killed by a signal", which is the normal container-stop path.

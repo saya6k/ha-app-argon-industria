@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/app-argon-industria
+  IMAGE: ghcr.io/${{ github.repository_owner }}/app-argon1v5
 
 jobs:
   init:
@@ -58,7 +58,7 @@ jobs:
         with:
           arch: ${{ matrix.arch }}
           image: ${{ env.IMAGE }}
-          context: argon-industria
+          context: argon1v5
           image-tags: |
             ${{ matrix.arch }}-${{ needs.init.outputs.version }}
             ${{ matrix.arch }}-latest

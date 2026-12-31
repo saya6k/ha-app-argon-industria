@@ -112,6 +112,22 @@ class OledTest(unittest.TestCase):
             self.assertLess(time.monotonic(), deadline)
             time.sleep(0.01)
 
+    def test_ups_page_draws_all_states(self):
+        cases = (
+            None,
+            {"enabled": True, "state": "error: missing", "battery": None},
+            {"enabled": True, "state": "connected", "battery": 68, "on_battery": False,
+             "charge_current_ma": 950, "shutdown_in": None},
+            {"enabled": True, "state": "connected", "battery": 4, "on_battery": True,
+             "charge_current_ma": None, "shutdown_in": 42.3},
+        )
+        for snap in cases:
+            with self.subTest(snap):
+                ups_mock = None if snap is None else mock.Mock(**{"snapshot.return_value": snap})
+                image = oled.draw_page("ups", stats(), ups=ups_mock)
+                self.assertEqual((image.size, image.mode), (oled.SIZE, "1"))
+                self.assertIsNotNone(image.getbbox())
+
     def test_disabled_does_not_start(self):
         display = oled.Oled({"oled": False, "oled_pages": ["clock"]})
         display.start()

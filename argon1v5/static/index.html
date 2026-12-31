@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Argon ONE V5</title>
+<style>
+:root { color-scheme: light dark; --line: light-dark(#ddd, #444); --bg: light-dark(#fafafa, #111); --card: light-dark(#fff, #1c1c1c); --accent: #03a9f4; --warn: light-dark(#fff3e0, #3a2608); --warn-line: light-dark(#fb8c00, #ffb74d); }
+body { font: 16px/1.5 system-ui, sans-serif; margin: 0; background: var(--bg); }
+main { max-width: 720px; margin: auto; padding: 16px; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin: 0 0 8px; }
+label { display: block; margin: 12px 0; }
+select, input[type=file], input[type=datetime-local] { width: 100%; box-sizing: border-box; padding: 8px; margin-top: 4px; font: inherit; }
+button { font: inherit; padding: 8px 16px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; margin: 4px 4px 4px 0; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #000; }
+button:disabled { opacity: .5; cursor: default; }
+pre { max-height: 260px; overflow: auto; font-size: .8rem; white-space: pre-wrap; border-top: 1px solid var(--line); padding-top: 8px; }
+#preview { display: block; width: 100%; height: auto; max-width: 384px; box-sizing: border-box; margin-top: 8px; border: 8px solid #000; border-radius: 8px; image-rendering: pixelated; }
+#preview[hidden], [hidden] { display: none; }
+.bar { height: 14px; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; margin: 8px 0 12px; }
+.bar > div { height: 100%; background: var(--accent); width: 0%; transition: width .2s; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; font-size: .92rem; margin: 8px 0; }
+.kv dt { opacity: .7; } .kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+.warn { background: var(--warn); border: 1px solid var(--warn-line); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-top: 8px; }
+.row label { flex: 1 1 220px; margin: 0; }
+.hint { font-size: .85rem; opacity: .8; margin: 8px 0; }
+.error { color: light-dark(#b00020, #ff8a80); }
+.ok { color: light-dark(#1b5e20, #a5d6a7); }
+</style>
+</head>
+<body>
+<main>
+<h1>Argon ONE V5</h1>
+<section><h2>OLED</h2><div id="oled"></div><img id="preview" width="128" height="64" hidden></section>
+<section>
+<h2>UPS</h2>
+<div id="upsState"></div>
+<div id="upsWarn" class="warn" role="alert" hidden></div>
+<div id="upsDetails" hidden>
+<div class="bar"><div id="upsBar"></div></div>
+<dl class="kv">
+<dt data-t="upsBattery"></dt><dd id="upsBattery"></dd>
+<dt data-t="upsPower"></dt><dd id="upsPower"></dd>
+<dt data-t="upsCurrent"></dt><dd id="upsCurrent"></dd>
+<dt data-t="upsFw"></dt><dd id="upsFw"></dd>
+<dt data-t="upsRtc"></dt><dd id="upsRtc"></dd>
+<dt data-t="upsWake"></dt><dd id="upsWake"></dd>
+<dt data-t="upsResetAt"></dt><dd id="upsResetAt"></dd>
+</dl>
+<div>
+<button id="upsSyncRtc" data-t="upsSyncRtc"></button>
+<button id="upsMeterReset" data-t="upsMeterReset"></button>
+</div>
+<div class="row">
+<label><span data-t="upsWakeInput"></span><input id="upsWakeInput" type="datetime-local"></label>
+<button id="upsSetWake" data-t="upsSetWake"></button>
+</div>
+</div>
+<div id="upsNut" hidden>
+<p class="hint" id="upsNutHint"></p>
+<dl class="kv">
+<dt data-t="nutHost"></dt><dd id="nutHost"></dd>
+<dt data-t="nutPort"></dt><dd id="nutPort"></dd>
+<dt data-t="nutName"></dt><dd id="nutName"></dd>
+</dl>
+</div>
+<p id="upsMsg" role="status"></p>
+</section>
+<section>
+<h2 data-t="module"></h2>
+<p data-t="inUse"></p>
+<label><span data-t="port"></span><select id="port"></select></label>
+<p id="noPort" class="error" data-t="noPort" hidden></p>
+<button id="check" data-t="check"></button><button id="backup" data-t="backup"></button>
+<label><span data-t="firmware"></span><select id="firmware"></select></label>
+<label><span data-t="upload"></span><input id="file" type="file" accept=".hex,.bin"></label>
+<label><input id="withBackup" type="checkbox" checked> <span data-t="withBackup"></span></label>
+<label><input id="confirm" type="checkbox"> <span data-t="confirm"></span></label>
+<button id="flash" class="primary" data-t="flash"></button>
+<p id="error" class="error" role="alert"></p>
+</section>
+<section><h2 data-t="job"></h2><div id="job" role="status"></div><pre id="log"></pre></section>
+</main>
+<script>
+const TEXT = {
+  en: {
+    preview: "What the OLED shows now", module: "Zigbee module", port: "Port", noPort: "No module found. It appears as a CP210x USB serial port.",
+    inUse: "Stop everything that uses the module (ZHA, Zigbee2MQTT, OpenThread Border Router) first.",
+    check: "Check chip", backup: "Back up", firmware: "Firmware", upload: "Upload a .hex or a full .bin image",
+    withBackup: "Back up the current firmware first (takes several minutes)",
+    confirm: "I understand that this erases the module, and that the firmware is not confirmed for it.",
+    flash: "Flash", job: "Progress", idle: "Idle", running: "Running", done: "Done", failed: "Failed",
+    oled: { running: "Running", sleeping: "Off. Press the power button briefly to turn it on.", disabled: "Turned off in the options", starting: "Starting",
+      "no-i2c": "I2C is not enabled on the host. See the documentation." },
+    upsState: { disabled: "Turned off in the options", starting: "Connecting...", connected: "Connected" },
+    upsBattery: "Battery", upsPower: "Power", upsCurrent: "Charge current", upsFw: "UPS firmware",
+    upsRtc: "RTC time", upsWake: "Power-on alarm", upsResetAt: "Last meter reset", none: "None",
+    power: { charged: "AC (charged)", charging: "AC (charging)", battery: "On battery" },
+    upsSyncRtc: "Sync RTC", upsMeterReset: "Reset battery meter", upsWakeInput: "Power-on alarm (local time)", upsSetWake: "Set alarm",
+    upsConfirmReset: "Reset the UPS battery fuel gauge now?",
+    upsSent: "Command queued.",
+    upsLowWarn: (s) => `Low battery: host shutdown in ${Math.ceil(s)}s unless AC power returns.`,
+    upsNutHint: "Add the built-in Network UPS Tools (NUT) integration in Home Assistant with these values (leave username/password blank).",
+    nutHost: "Host", nutPort: "Port", nutName: "UPS name",
+    upsBadWake: "Pick a valid date and time first.",
+  },
+  ko: {
+    preview: "OLED에 지금 표시된 화면", module: "Zigbee 모듈", port: "포트", noPort: "모듈을 찾을 수 없습니다. CP210x USB 시리얼 포트로 나타납니다.",
+    inUse: "모듈을 쓰는 것(ZHA, Zigbee2MQTT, OpenThread Border Router)을 먼저 중지하세요.",
+    check: "칩 확인", backup: "백업", firmware: "펌웨어", upload: ".hex 또는 전체 .bin 이미지 업로드",
+    withBackup: "현재 펌웨어를 먼저 백업 (몇 분 걸림)",
+    confirm: "모듈이 지워지며, 이 모듈에서 검증된 펌웨어가 아니라는 점을 이해했습니다.",
+    flash: "플래시", job: "진행 상황", idle: "대기 중", running: "실행 중", done: "완료", failed: "실패",
+    oled: { running: "동작 중", sleeping: "꺼짐 (전원 버튼을 짧게 누르면 켜짐)", disabled: "옵션에서 꺼짐", starting: "시작 중",
+      "no-i2c": "호스트에서 I2C가 켜져 있지 않습니다. 문서를 참고하세요." },
+    upsState: { disabled: "옵션에서 꺼짐", starting: "연결 중...", connected: "연결됨" },
+    upsBattery: "배터리", upsPower: "전원 상태", upsCurrent: "충전 전류", upsFw: "UPS 펌웨어",
+    upsRtc: "RTC 시각", upsWake: "자동 전원 켜짐", upsResetAt: "최근 미터 리셋", none: "없음",
+    power: { charged: "외부 전원 (완충)", charging: "외부 전원 (충전 중)", battery: "배터리 사용 중" },
+    upsSyncRtc: "RTC 동기화", upsMeterReset: "배터리 미터 리셋", upsWakeInput: "자동 전원 켜짐 알람 (로컬 시각)", upsSetWake: "알람 설정",
+    upsConfirmReset: "지금 UPS 배터리 잔량 게이지를 리셋할까요?",
+    upsSent: "명령을 전송했습니다.",
+    upsLowWarn: (s) => `저배터리 경고: 전원이 복구되지 않으면 ${Math.ceil(s)}초 후 호스트를 종료합니다.`,
+    upsNutHint: "Home Assistant의 내장 Network UPS Tools (NUT) 통합에서 아래 값으로 연결하세요 (사용자 이름/비밀번호는 비워 두세요).",
+    nutHost: "호스트", nutPort: "포트", nutName: "UPS 이름",
+    upsBadWake: "올바른 날짜와 시각을 먼저 선택하세요.",
+  },
+};
+const lang = navigator.language.startsWith("ko") ? "ko" : "en";
+const t = TEXT[lang];
+document.documentElement.lang = lang;
+document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t[el.dataset.t]; });
+const $ = (id) => document.getElementById(id);
+$("preview").alt = t.preview;
+$("upsNutHint").textContent = t.upsNutHint;
+const headers = { "X-Requested-With": "argon" };
+let running = false;
+
+function formatTime(iso) {
+  if (!iso) return t.none;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+}
+
+function fill(select, items) {
+  const signature = JSON.stringify(items);
+  if (select.dataset.signature === signature) return;
+  const previous = select.value;
+  select.replaceChildren(...items.map(([value, text]) => new Option(text, value)));
+  if (items.some(([value]) => value === previous)) select.value = previous;
+  select.dataset.signature = signature;
+}
+
+function buttons() {
+  const ready = !running && $("port").value;
+  $("check").disabled = $("backup").disabled = !ready;
+  $("flash").disabled = !ready || !$("confirm").checked;
+}
+
+function renderUps(s) {
+  const u = s.ups;
+  if (!u) {
+    $("upsState").textContent = t.upsState.disabled;
+    $("upsDetails").hidden = true;
+    $("upsNut").hidden = true;
+    $("upsWarn").hidden = true;
+    return;
+  }
+  const connected = u.state === "connected" && u.battery !== null;
+  $("upsState").textContent = t.upsState[u.state] || u.state;
+  $("upsDetails").hidden = !connected;
+  $("upsNut").hidden = !u.enabled;
+  $("nutHost").textContent = s.nut_host || "-";
+  $("nutPort").textContent = s.nut_port || "3493";
+  $("nutName").textContent = s.nut_ups || "argon";
+  $("upsWarn").hidden = u.shutdown_in === null || u.shutdown_in === undefined;
+  if (!$("upsWarn").hidden) $("upsWarn").textContent = t.upsLowWarn(u.shutdown_in);
+  if (!connected) return;
+  $("upsBar").style.width = `${u.battery}%`;
+  $("upsBattery").textContent = `${u.battery}%`;
+  $("upsPower").textContent = t.power[u.power_status] || u.power_status || "-";
+  $("upsCurrent").textContent = u.charge_current_ma !== null ? `${u.charge_current_ma} mA` : "-";
+  $("upsFw").textContent = u.firmware_version !== null ? String(u.firmware_version) : "-";
+  $("upsRtc").textContent = formatTime(u.rtc_utc);
+  $("upsWake").textContent = formatTime(u.wake_utc);
+  $("upsResetAt").textContent = formatTime(u.last_meter_reset);
+}
+
+async function refresh() {
+  try {
+    const response = await fetch("api/status");
+    if (!response.ok) throw new Error(response.statusText);
+    const s = await response.json();
+    $("oled").textContent = t.oled[s.oled] || s.oled;
+    $("preview").hidden = !s.oled_preview;
+    if (s.oled_preview) $("preview").src = s.oled_preview;
+    renderUps(s);
+    fill($("port"), s.ports.map((p) => [p.device, `${p.device}: ${p.product} ${p.serial}`]));
+    $("noPort").hidden = s.ports.length > 0;
+    fill($("firmware"), [...s.catalogue.map((c) => [c.key, c.name]), ...s.files.map((f) => [f, f])]);
+    running = s.job.state === "running";
+    $("job").textContent = [t[s.job.state], s.job.step, s.job.progress].filter(Boolean).join(": ");
+    const log = s.job.log.join("\n");
+    if ($("log").textContent !== log) { $("log").textContent = log; $("log").scrollTop = 1e6; }
+  } catch (err) {
+    $("job").textContent = String(err);
+  }
+  buttons();
+}
+
+async function post(url, options) {
+  $("error").textContent = "";
+  const response = await fetch(url, { method: "POST", ...options, headers: { ...headers, ...options.headers } });
+  const body = await response.json().catch(() => ({ error: response.statusText }));
+  if (!response.ok) $("error").textContent = body.error;
+  await refresh();
+  return response.ok ? body : null;
+}
+
+async function upsPost(url, payload) {
+  $("upsMsg").className = "";
+  $("upsMsg").textContent = "";
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(payload || {}),
+  });
+  const body = await response.json().catch(() => ({ error: response.statusText }));
+  if (!response.ok) {
+    $("upsMsg").className = "error";
+    $("upsMsg").textContent = body.error || response.statusText;
+  } else {
+    $("upsMsg").className = "ok";
+    $("upsMsg").textContent = t.upsSent;
+  }
+  await refresh();
+}
+
+function run(action) {
+  return post("api/job", {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, port: $("port").value, firmware: $("firmware").value, backup: $("withBackup").checked }),
+  });
+}
+
+$("upsSyncRtc").onclick = () => upsPost("api/ups/sync-rtc");
+$("upsMeterReset").onclick = () => {
+  if (confirm(t.upsConfirmReset)) upsPost("api/ups/meter-reset");
+};
+$("upsSetWake").onclick = () => {
+  const val = $("upsWakeInput").value;
+  if (!val) {
+    $("upsMsg").className = "error";
+    $("upsMsg").textContent = t.upsBadWake;
+    return;
+  }
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) {
+    $("upsMsg").className = "error";
+    $("upsMsg").textContent = t.upsBadWake;
+    return;
+  }
+  upsPost("api/ups/wake", { wake_utc: d.toISOString() });
+};
+$("check").onclick = () => run("check");
+$("backup").onclick = () => run("backup");
+$("flash").onclick = async () => { await run("flash"); $("confirm").checked = false; buttons(); };
+$("confirm").onchange = buttons;
+$("file").onchange = async () => {
+  if (!$("file").files.length) return;
+  const body = new FormData();
+  body.append("file", $("file").files[0]);
+  const result = await post("api/upload", { body });
+  $("file").value = "";
+  if (result) $("firmware").value = result.name;
+};
+refresh();
+setInterval(refresh, 1500);
+</script>
+</body>
+</html>

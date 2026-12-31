@@ -93,7 +93,7 @@ def _fit(draw, text, size):
     return font(size)
 
 
-def draw_page(page, stats, now=None):
+def draw_page(page, stats, now=None, ups=None):
     image = Image.new("1", SIZE)
     draw = ImageDraw.Draw(image)
     if page == "clock":
@@ -119,6 +119,36 @@ def draw_page(page, stats, now=None):
         hostname, address = stats.network()
         draw.text((64, 16), hostname, font=_fit(draw, hostname, 16), fill=1, anchor="mm")
         draw.text((64, 46), address, font=_fit(draw, address, 20), fill=1, anchor="mm")
+    elif page == "ups":
+        snap = ups.snapshot() if ups is not None else None
+        if snap and snap.get("state") == "connected" and snap.get("battery") is not None:
+            percent = snap["battery"]
+            if snap.get("shutdown_in") is not None:
+                badge = "LOW!"
+            elif snap.get("on_battery"):
+                badge = "BATT"
+            elif percent >= 100:
+                badge = "FULL"
+            else:
+                badge = "CHRG"
+            draw.text((0, 0), "UPS", font=font(13), fill=1)
+            draw.text((64, 0), badge, font=font(13), fill=1, anchor="ma")
+            draw.text((127, 0), f"{percent}%", font=font(13), fill=1, anchor="ra")
+            draw.rectangle((0, 22, 127, 38), outline=1)
+            draw.rectangle((0, 22, round(127 * min(max(percent, 0), 100) / 100), 38), fill=1)
+            if snap.get("shutdown_in") is not None:
+                bottom = f"Off in {int(snap['shutdown_in'])}s"
+            elif not snap.get("on_battery") and snap.get("charge_current_ma") is not None:
+                bottom = f"AC {snap['charge_current_ma']} mA"
+            elif snap.get("on_battery"):
+                bottom = "On Battery"
+            else:
+                bottom = "AC Power"
+            draw.text((64, 62), bottom, font=font(14), fill=1, anchor="mb")
+        else:
+            label = "Disabled" if (snap is None or not snap.get("enabled")) else "Offline"
+            draw.text((64, 18), "UPS", font=font(16), fill=1, anchor="mm")
+            draw.text((64, 46), label, font=font(18), fill=1, anchor="mm")
     return image
 
 
@@ -150,8 +180,9 @@ def watch_button(callback, stopped, path=BUTTON):
 class Oled:
     """Keeps the display updated, and reconnects when it is missing."""
 
-    def __init__(self, options):
+    def __init__(self, options, ups=None):
         self.options = options
+        self._ups = ups
         self.state = "starting" if options["oled"] else "disabled"
         self._frame = None  # what the panel shows, None while it is dark
         self._stop = threading.Event()
@@ -237,7 +268,7 @@ class Oled:
         until = time.monotonic() + self.options["oled_page_seconds"]
         while (left := until - time.monotonic()) > 0:
             try:
-                frame = draw_page(page, stats)
+                frame = draw_page(page, stats, ups=self._ups)
                 device.display(frame)
                 self._frame = frame
             except (requests.RequestException, KeyError, ValueError) as err:

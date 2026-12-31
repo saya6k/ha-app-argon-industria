@@ -24,12 +24,12 @@ RUN apk add --no-cache python3 py3-pip tzdata \
     && rm /tmp/requirements.txt
 
 WORKDIR /app
-COPY app.py firmware.py flasher.py oled.py ./
+COPY app.py firmware.py flasher.py nut.py oled.py ups.py ./
 COPY static/ ./static/
 COPY rootfs /
 
-RUN chmod a+x /etc/s6-overlay/s6-rc.d/argon-industria/run \
-    /etc/s6-overlay/s6-rc.d/argon-industria/finish
+RUN chmod a+x /etc/s6-overlay/s6-rc.d/argon1v5/run \
+    /etc/s6-overlay/s6-rc.d/argon1v5/finish
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
     CMD ["curl", "-fs", "-o", "/dev/null", "http://127.0.0.1:8099/health"]
